@@ -1,6 +1,8 @@
-import { useState, useMemo } from 'react'
-import { useAuctionData } from '../hooks/useAuctionData'
-import { useFixtures, computeStandings, computeTopScorers } from '../hooks/useFixtures'
+import { useState, useMemo, useEffect } from 'react'
+import { useAuctionDataOnce, useFixturesOnce } from '../hooks/useOnceData'
+import { computeStandings, computeTopScorers } from '../hooks/useFixtures'
+
+
 
 const tabs = [
   { key: 'fixtures', label: 'Fixtures' },
@@ -158,13 +160,21 @@ function FixtureRow({ fixture, teamById, players }) {
 }
 
 export default function FixturesScreen() {
-  const { teams, players, loading: dataLoading } = useAuctionData()
-  const { fixtures, loading: fixturesLoading } = useFixtures()
+  const { teams, players, loading: dataLoading, refresh: refreshData } = useAuctionDataOnce()
+  const { fixtures, loading: fixturesLoading, refresh: refreshFixtures } = useFixturesOnce()
+  // const { teams, players, loading: dataLoading } = useAuctionData()
+  // const { fixtures, loading: fixturesLoading } = useFixtures()
   const [tab, setTab] = useState('fixtures')
 
   const teamById = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, t])), [teams])
   const standings = useMemo(() => computeStandings(teams, fixtures), [teams, fixtures])
   const scorers = useMemo(() => computeTopScorers(players, fixtures), [players, fixtures])
+
+  useEffect(() => {
+    if (!fixtures.some((f) => f.status === 'live')) return
+    const interval = setInterval(refreshFixtures, 20000) // every 20s
+    return () => clearInterval(interval)
+  }, [fixtures, refreshFixtures])
 
   const loading = dataLoading || fixturesLoading
   if (loading) {
@@ -176,7 +186,9 @@ export default function FixturesScreen() {
   )
   const live = sortedFixtures.filter((f) => f.status === 'live')
   const upcoming = sortedFixtures.filter((f) => f.status === 'scheduled')
-  const completed = sortedFixtures.filter((f) => f.status === 'completed').sort( (a, b) => (b.date || '').localeCompare(a.date || '') || (b.time || '').localeCompare(a.time || ''))
+  const completed = sortedFixtures.filter((f) => f.status === 'completed').sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.time || '').localeCompare(a.time || ''))
+
+  
 
   return (
     <div className="min-h-screen px-4 md:px-8 py-8 max-w-4xl mx-auto">

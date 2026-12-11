@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useAuctionData } from '../hooks/useAuctionData'
 import { useFixtures, computeStandings, computeTopScorers, computeTopAssists } from '../hooks/useFixtures'
 import { Link, useNavigate } from 'react-router-dom'
+import { downloadTournamentReport } from '../utils/tournamentReport'
 
 function StatCard({ label, value, accent }) {
     return (
@@ -247,6 +248,12 @@ export default function TournamentSummary() {
                     >
                         Home
                     </Link>
+                    <button
+                        onClick={() => downloadTournamentReport(teams, players, fixtures)}
+                        className="px-5 py-2.5 rounded-xl bg-gold text-pitch-950 text-sm font-semibold hover:bg-gold-light transition-colors"
+                    >
+                        Download Excel Report
+                    </button>
                 </div>
             </div>
 
