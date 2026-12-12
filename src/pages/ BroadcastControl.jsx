@@ -4,10 +4,10 @@ import { useFixtures } from '../hooks/useFixtures'
 import { useBroadcast, useTimerDisplay, formatClock } from '../hooks/useBroadcast'
 
 export default function BroadcastControl() {
-  const navigate = useNavigate()
-  if (!localStorage.getItem('islogged')) {
-    navigate('/')
-  }
+//   const navigate = useNavigate()
+//   if (!localStorage.getItem('islogged')) {
+//     navigate('/')
+//   }
 
   const { teams, players, loading: dataLoading } = useAuctionData()
   const { fixtures, loading: fixturesLoading } = useFixtures()
