@@ -3,6 +3,7 @@ import { doc, onSnapshot, collection } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useTimerDisplay, formatClock } from '../hooks/useBroadcast'
 import logo from '../assets/logo.png';
+import pitchImage from '../assets/Football-Pitch.png'
 
 function useBroadcastLive() {
     const [broadcast, setBroadcast] = useState(null)
@@ -124,59 +125,110 @@ function LineupView({ team, squad }) {
     )
 }
 
-// Auto-arranges the squad into a GK / DEF / MID / FWD pitch formation based
-// on each player's recorded position — no manual formation editor needed.
-function FormationView({ team, squad }) {
-    const gk = squad.filter((p) => p.position === 'GK').slice(0, 1)
-    const def = squad.filter((p) => p.position === 'DEF').slice(0, 5)
-    const fwd = squad.filter((p) => p.position === 'FWD').slice(0, 5)
-    const rows = [fwd, def, gk].filter((r) => r.length > 0) // top (attack) to bottom (GK)
 
-    return (
-        <div className="w-screen h-screen flex items-center justify-center bg-transparent">
-            <div
-                className="relative w-[500px] h-[650px] rounded-2xl overflow-hidden border-4 border-white/20 shadow-2xl"
-                style={{ background: 'linear-gradient(180deg, #1a5c33cc, #0d3a20cc)' }}
-            >
-                {/* pitch markings */}
-                <div className="absolute inset-4 border-2 border-white/25 rounded-lg pointer-events-none" />
-                <div className="absolute left-1/2 top-1/2 w-24 h-24 -ml-12 -mt-12 rounded-full border-2 border-white/25 pointer-events-none" />
-                <div className="absolute left-0 right-0 top-1/2 h-0.5 bg-white/25 pointer-events-none" />
 
-                {/* team badge */}
-                <div
-                    className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 px-4 py-1.5 rounded-full"
-                    style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}
-                >
-                    {team && <img src={team.logoUrl} alt={team.name} className="w-6 h-6 rounded-full" />}
-                    <span className="text-white font-display text-sm tracking-wide">{team?.name ?? '—'}</span>
-                </div>
+// Approximate trapezoid corners of the GREEN PITCH *within* the image, as
+// percentages of the image's own width/height (not the screen). These are
+// eyeballed from the reference image — if players don't line up with the
+// actual pitch lines once you add your real file, nudge these six numbers:
+// open the image in an editor, check where the four trapezoid corners sit
+// as a % of the image's total width/height, and adjust to match.
+const PITCH_SHAPE = {
+  topY: 10, // far goal line, % down from top of image
+  bottomY: 80, // near goal line, % down from top of image
+  topLeftX: 17, // far-left corner, % across
+  topRightX: 76, // far-right corner, % across
+  bottomLeftX: 10, // near-left corner, % across
+  bottomRightX: 82 // near-right corner, % across
+}
 
-                <div className="relative h-full flex flex-col justify-between pt-24 gap-5 px-4">
-                    {rows.map((row, ri) => (
-                        <div key={ri} className={`flex justify-around items-center ${ri == 1 ? 'mt-[100px]' : 'mt-0'}`}>
-                            {row.map((p, i) => (
-                                <div
-                                    key={p.id}
-                                    className={`flex flex-col items-center gap-1 opacity-0 animate-fade-up ${ri == 0 && (i == 0 || i == (row.length - 1)) ? 'mt-[50px]' : ''} ${ri == 1 && (i == 0 || i == (row.length - 1)) ? '-mt-[150px]' : ''}`}
-                                    style={{ animationDelay: `${ri * 220 + i * 130}ms`,flex: "1 1 0" }}
-                                >
-                                    <img
-                                        src={p.photoUrl}
-                                        alt={p.name}
-                                        className="w-12 h-12 rounded-full border-2 border-white object-cover"
-                                    />
-                                    <span className="text-white text-[11px] font-semibold px-2 py-0.5 rounded bg-black/50 whitespace-nowrap">
-                                        {p.name}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-                    ))}
-                </div>
-            </div>
+// t = 0 at the far end (top of image), 1 at the near end (bottom of image).
+// Linearly interpolates the pitch's left/right edges and vertical position
+// at that depth, so a row "automatically" sits at the correct width for
+// wherever it is on the trapezoid.
+function edgesAt(t) {
+  return {
+    leftX: PITCH_SHAPE.topLeftX + t * (PITCH_SHAPE.bottomLeftX - PITCH_SHAPE.topLeftX),
+    rightX: PITCH_SHAPE.topRightX + t * (PITCH_SHAPE.bottomRightX - PITCH_SHAPE.topRightX),
+    topY: PITCH_SHAPE.topY + t * (PITCH_SHAPE.bottomY - PITCH_SHAPE.topY)
+  }
+}
+
+// Spaces `players` evenly across the pitch's width at depth t, inset a bit
+// from the touchlines so nobody sits exactly on the edge.
+function placeRow(players, t, inset = 0.14) {
+  const { leftX, rightX, topY } = edgesAt(t)
+  const width = rightX - leftX
+  const left = leftX + width * inset
+  const right = rightX - width * inset
+  const n = players.length
+  return players.map((p, i) => ({
+    player: p,
+    xPct: n === 1 ? (left + right) / 2 : left + ((right - left) * i) / (n - 1),
+    yPct: topY
+  }))
+}
+
+function PlayerToken({ player, xPct, yPct, delay }) {
+  return (
+    <div
+      className="absolute flex flex-col items-center gap-1 opacity-0 animate-fade-up"
+      style={{
+        left: `${xPct}%`,
+        top: `${yPct}%`,
+        transform: 'translate(-50%, -50%)',
+        animationDelay: `${delay}ms`
+      }}
+    >
+      <img
+        src={player.photoUrl}
+        alt={player.name}
+        className="w-16 h-16 rounded-full border-2 border-white object-cover shadow-lg"
+      />
+      <span className="text-white text-[11px] font-semibold px-2 py-0.5 rounded bg-black/60 whitespace-nowrap">
+        {player.name}
+      </span>
+    </div>
+  )
+}
+
+function FormationView({ team, squad, subtitle, pitchImageSrc }) {
+  const gk = squad.filter((p) => p.position === 'GK').slice(0, 1)
+  const def = squad.filter((p) => p.position === 'DEF').slice(0, 5)
+  const fwd = squad.filter((p) => p.position === 'FWD').slice(0, 5)
+
+  // Depth (t) for each line: forwards near the far box, defenders near the
+  // own box, keeper right in front of the own goal. Tune these three
+  // numbers if your lines look too bunched or too spread vertically.
+  const placed = [...placeRow(fwd, 0.18), ...placeRow(def, 0.62), ...placeRow(gk, 0.9, 1)]
+
+  return (
+    <div className="w-screen h-screen flex items-center justify-center bg-transparent">
+      <div className="flex flex-col items-center w-[78%]">
+        <div className="relative w-full">
+          <img
+            src={pitchImageSrc || pitchImage}
+            alt="Pitch"
+            className="w-full h-auto block select-none pointer-events-none"
+            draggable={false}
+          />
+          <div className="absolute inset-0">
+            {placed.map(({ player, xPct, yPct }, i) => (
+              <PlayerToken key={player.id} player={player} xPct={xPct} yPct={yPct} delay={i * 130} />
+            ))}
+          </div>
         </div>
-    )
+
+        <div className="flex items-center gap-5 mt-0 px-4 py-2.5 rounded-lg bg-black/70 border border-white/10 w-fit">
+          {team && <img src={team.logoUrl} alt={team.name} className="w-9 h-9 rounded-full" />}
+          <div className="flex flex-col leading-tight">
+            <span className="text-white font-display text-base tracking-wide">{team?.name ?? '—'}</span>
+            {subtitle && <span className="text-white/50 text-[11px]">{subtitle}</span>}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export default function OBSOverlay() {
