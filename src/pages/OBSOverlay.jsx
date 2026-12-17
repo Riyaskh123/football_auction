@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { doc, onSnapshot, collection } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useTimerDisplay, formatClock } from '../hooks/useBroadcast'
+import logo from '../assets/logo.png';
 
 function useBroadcastLive() {
     const [broadcast, setBroadcast] = useState(null)
@@ -50,7 +51,7 @@ function ScoreboardView({ fixture, teamA, teamB, elapsed, half }) {
     const scoreA = fixture.scoreA ?? 0
     const scoreB = fixture.scoreB ?? 0
     return (
-        <div className="w-screen h-screen flex flex-col items-start p-5 gap-2 bg-transparent">
+        <div className="relative w-screen h-screen flex flex-col items-start p-5 gap-2 bg-transparent">
             <div
                 className="relative flex items-stretch rounded-xl overflow-hidden border border-gold/40 shadow-2xl"
                 style={{ backgroundColor: 'rgba(10,22,18,0.88)' }}
@@ -84,10 +85,8 @@ function ScoreboardView({ fixture, teamA, teamB, elapsed, half }) {
                         <span className="text-white text-[9px] font-bold tracking-widest">LIVE</span>
                     </div>
                 </div>
-
-
             </div>
-
+            <h3 className='absolute top-8 right-5 font-display text-2xl tracking-wide whitespace-nowrap text-white animate-bounce'>KPL 2026</h3>
         </div>
     )
 }
@@ -137,7 +136,7 @@ function FormationView({ team, squad }) {
         <div className="w-screen h-screen flex items-center justify-center bg-transparent">
             <div
                 className="relative w-[500px] h-[650px] rounded-2xl overflow-hidden border-4 border-white/20 shadow-2xl"
-                style={{ background: 'linear-gradient(180deg, #1a5c33, #0d3a20)' }}
+                style={{ background: 'linear-gradient(180deg, #1a5c33cc, #0d3a20cc)' }}
             >
                 {/* pitch markings */}
                 <div className="absolute inset-4 border-2 border-white/25 rounded-lg pointer-events-none" />
@@ -196,7 +195,9 @@ export default function OBSOverlay() {
     const elapsed = useTimerDisplay(broadcast)
 
     if (loading || !broadcast || broadcast.activeView === 'none' || !fixture) {
-        return <div className="w-screen h-screen bg-transparent" />
+        return <div className="w-screen h-screen bg-transparent flex items-center justify-center" >
+            <img src={logo} alt="logo" className='w-[200px] h-[200px] animate-bounce opacity-50'  />
+        </div>
     }
 
     const teamA = teams[fixture.teamA]
