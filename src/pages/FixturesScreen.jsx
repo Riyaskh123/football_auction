@@ -7,7 +7,7 @@ import { computeStandings, computeTopScorers } from '../hooks/useFixtures'
 const tabs = [
   { key: 'fixtures', label: 'Fixtures' },
   { key: 'completed', label: 'Results' },
-  { key: 'table', label: 'Table' },
+  // { key: 'table', label: 'Table' },
   { key: 'scorers', label: 'Top Scorers' }
 ]
 
